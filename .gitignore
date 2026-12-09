@@ -1,6 +1,7 @@
 data/*
 !data/README.md
 weights/*.pt
+!weights/best.pt
 !weights/README.md
 runs/
 outputs/

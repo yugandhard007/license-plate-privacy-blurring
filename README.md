@@ -46,8 +46,8 @@ Test scores are higher than validation because the splits differ. Validation is 
 ## Run it
 ```bash
 pip install -r requirements.txt
-# put best.pt in weights/ (see weights/README.md)
-python src/anonymize.py --source path/to/images --out outputs/blurred
+# trained weights are included: weights/best.pt (see weights/README.md)
+python src/anonymize.py --weights weights/best.pt --source path/to/images --out outputs/blurred
 ```
 To reproduce training, follow `notebooks/license_plate_detection_blurring.ipynb`. The dataset layout is described in `data/README.md`.
 
@@ -56,6 +56,7 @@ To reproduce training, follow `notebooks/license_plate_detection_blurring.ipynb`
 ├── notebooks/license_plate_detection_blurring.ipynb   # audit → training → evaluation → blurring
 ├── src/anonymize.py                                   # command-line detector + adaptive blur
 ├── assets/                                            # curves, confusion matrix, sample predictions
+├── weights/best.pt                                    # trained YOLOv8n plate detector (6.2 MB)
 ├── data/README.md · weights/README.md
 └── requirements.txt · LICENSE
 ```
