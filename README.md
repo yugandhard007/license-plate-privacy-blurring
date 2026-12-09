@@ -1,0 +1,73 @@
+# Licence Plate Detection & Privacy Blurring (YOLOv8)
+
+Automatically find licence plates in vehicle images and make them unreadable, so imagery can be stored, shared or used for AI training without exposing personal data (GDPR / CCPA).
+
+![Before and after](assets/before_after_blur.jpg)
+
+![YOLOv8](https://img.shields.io/badge/YOLOv8n-Ultralytics-111?logo=yolo) ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white) ![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white)
+
+## TL;DR
+- **Data audit first.** Set operations on file names found **1,197 unlabelled images and 288 orphan labels**. Visual inspection showed many of the unlabelled images *did* contain plates, which would have taught the model to ignore plates. All of them were removed.
+- **YOLOv8n fine-tuned** from COCO weights on 22,462 cleaned images (100 epochs, 640 px, T4 GPU). It has 3.0M parameters and runs at **about 5.7 ms per image**, which makes it small enough for edge cameras.
+- **Test set: precision 0.927, recall 0.845, mAP@50 0.901, mAP@50-95 0.623.**
+- **Recall-first threshold.** A missed plate is a privacy leak, while an extra blur is cosmetic. So the system runs at **conf 0.10 instead of the F1-optimal 0.42**, which raises recall to about 0.94.
+- **Adaptive blur.** The kernel scales to about a third of the plate width, so large close-up plates are destroyed, not just smudged.
+
+## Pipeline
+```
+raw dataset ──► audit (stems, label format, box overlay) ──► clean set
+      ──► YOLOv8n fine-tune (resume-safe checkpoints) ──► test-set evaluation (once)
+      ──► detect @ conf 0.10 ──► adaptive Gaussian blur ──► anonymised images
+```
+
+## Results
+| Metric | Validation (1,073 imgs) | Test (386 imgs) |
+|---|---|---|
+| Precision | 0.857 | **0.927** |
+| Recall | 0.790 | **0.845** |
+| mAP@50 | 0.825 | **0.901** |
+| mAP@50-95 | 0.432 | **0.623** |
+
+Test scores are higher than validation because the splits differ. Validation is mostly hard CCTV and toll-booth footage (noise, low light, motorbike plates), while test is mostly clean web photos. So treat the **test numbers as an upper bound** and validation as the conservative estimate.
+
+| Training curves | Recall vs confidence |
+|---|---|
+| ![results](assets/results.png) | ![recall curve](assets/boxr_curve.png) |
+
+## Key design decisions
+| Decision | Why |
+|---|---|
+| YOLOv8n, not a larger model | Target is low-power hardware; transfer learning does most of the work (mAP@50 0.51 after one epoch) |
+| Drop all unlabelled images | A plate image with no label teaches the detector "this is background", which poisons the model |
+| Single class, no "no-plate" class | Background is implicit in detection; a phantom class wastes capacity and distorts mAP |
+| conf = 0.10 at deployment | False negatives defeat the purpose; false positives are harmless over-blurring |
+| Kernel ≈ plate width / 3 (min 15, odd) | A fixed kernel leaves large close-up plates readable |
+
+## Run it
+```bash
+pip install -r requirements.txt
+# put best.pt in weights/ (see weights/README.md)
+python src/anonymize.py --source path/to/images --out outputs/blurred
+```
+To reproduce training, follow `notebooks/license_plate_detection_blurring.ipynb`. The dataset layout is described in `data/README.md`.
+
+## Repository structure
+```
+├── notebooks/license_plate_detection_blurring.ipynb   # audit → training → evaluation → blurring
+├── src/anonymize.py                                   # command-line detector + adaptive blur
+├── assets/                                            # curves, confusion matrix, sample predictions
+├── data/README.md · weights/README.md
+└── requirements.txt · LICENSE
+```
+
+## Limitations and next steps
+- Small and distant plates are the main source of misses. Even at conf 0.10 a small residual leak remains.
+- Tight box placement (mAP@50-95) is the weakest skill. That's fine for blurring, but it would matter for an OCR stage.
+- Blur adequacy was checked visually. **Next:** run OCR on the blurred regions and confirm it reads nothing.
+- **Next:** ONNX / TensorRT export for on-camera anonymisation, a YOLOv8s speed-vs-accuracy comparison, and video support with tracking.
+
+## Tech stack
+Python · Ultralytics YOLOv8 · PyTorch · OpenCV · Google Colab (T4)
+
+---
+**Yugandhar Dhande** · [LinkedIn](https://www.linkedin.com/in/yugandhar-dhande/) · [GitHub](https://github.com/yugandhard007)

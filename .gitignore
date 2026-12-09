@@ -1,0 +1,10 @@
+data/*
+!data/README.md
+weights/*.pt
+!weights/README.md
+runs/
+outputs/
+.ipynb_checkpoints/
+__pycache__/
+.DS_Store
+__pycache__/
