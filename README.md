@@ -2,7 +2,9 @@
 
 Automatically find licence plates in vehicle images and make them unreadable, so imagery can be stored, shared or used for AI training without exposing personal data (GDPR / CCPA).
 
-![Before and after](assets/before_after_blur.jpg)
+![Demo: detect and blur plates, threshold trade-off](assets/demo.gif)
+
+[Full 1-minute demo video (MP4)](assets/demo.mp4) · ![Before and after](assets/before_after_blur.jpg)
 
 ![YOLOv8](https://img.shields.io/badge/YOLOv8n-Ultralytics-111?logo=yolo) ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white) ![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white)
 
@@ -11,6 +13,7 @@ Automatically find licence plates in vehicle images and make them unreadable, so
 - **YOLOv8n fine-tuned** from COCO weights on 22,462 cleaned images (100 epochs, 640 px, T4 GPU). It has 3.0M parameters and runs at **about 5.7 ms per image**, which makes it small enough for edge cameras.
 - **Test set: precision 0.927, recall 0.845, mAP@50 0.901, mAP@50-95 0.623.**
 - **Recall-first threshold.** A missed plate is a privacy leak, while an extra blur is cosmetic. So the system runs at **conf 0.10 instead of the F1-optimal 0.42**, which raises recall to about 0.94.
+- **Holds up on unseen data.** On the public OpenALPR end-to-end benchmark (330 EU and US photos, none used in training) it finds **327 of 330 labelled plates (99.1%)** at IoU 0.5 and conf 0.10. These are mostly clear, close-up shots, so read this as an easy-case check, not a replacement for the test set.
 - **Adaptive blur.** The kernel scales to about a third of the plate width, so large close-up plates are destroyed, not just smudged.
 
 ## Pipeline
@@ -55,6 +58,8 @@ To reproduce training, follow `notebooks/license_plate_detection_blurring.ipynb`
 ```
 ├── notebooks/license_plate_detection_blurring.ipynb   # audit → training → evaluation → blurring
 ├── src/anonymize.py                                   # command-line detector + adaptive blur
+├── src/eval_openalpr.py                               # recall on the unseen OpenALPR benchmark
+├── app/demo.py                                        # Streamlit demo (threshold slider, close-ups)
 ├── assets/                                            # curves, confusion matrix, sample predictions
 ├── weights/best.pt                                    # trained YOLOv8n plate detector (6.2 MB)
 ├── data/README.md · weights/README.md
@@ -68,7 +73,9 @@ To reproduce training, follow `notebooks/license_plate_detection_blurring.ipynb`
 - **Next:** ONNX / TensorRT export for on-camera anonymisation, a YOLOv8s speed-vs-accuracy comparison, and video support with tracking.
 
 ## Tech stack
-Python · Ultralytics YOLOv8 · PyTorch · OpenCV · Google Colab (T4)
+Python · Ultralytics YOLOv8 · PyTorch · OpenCV · Streamlit · Google Colab (T4)
+
+Demo images are from the [OpenALPR benchmarks](https://github.com/openalpr/benchmarks) (AGPL-3.0) and are not stored in this repository.
 
 ---
 **Yugandhar Dhande** · [LinkedIn](https://www.linkedin.com/in/yugandhar-dhande/) · [GitHub](https://github.com/yugandhard007)
