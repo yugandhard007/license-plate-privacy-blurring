@@ -9,3 +9,4 @@ outputs/
 __pycache__/
 .DS_Store
 __pycache__/
+.venv/
