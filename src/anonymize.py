@@ -5,10 +5,16 @@ Usage:
     python src/anonymize.py --weights weights/best.pt --source photo.jpg --conf 0.10
 """
 import argparse
+import csv
 from pathlib import Path
 
 import cv2
 from ultralytics import YOLO
+
+if __package__:
+    from .review import review_target
+else:
+    from review import review_target
 
 
 def adaptive_kernel(box_width: int, min_k: int = 15, ratio: int = 3) -> int:
@@ -45,12 +51,21 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     model = YOLO(args.weights)
     total_imgs = total_plates = 0
-    for r in model.predict(source=args.source, conf=args.conf, imgsz=args.imgsz, stream=True, verbose=False):
-        img = r.orig_img.copy()
-        total_plates += blur_boxes(img, r.boxes.xyxy.tolist())
-        cv2.imwrite(str(out / Path(r.path).name), img)
-        total_imgs += 1
-    print(f"{total_imgs} images processed, {total_plates} plates blurred -> {out}")
+    # Never put frames without boxes in the same folder as blurred candidates.
+    with (out / "review.csv").open("x", newline="", encoding="utf-8") as manifest:
+        writer = csv.writer(manifest)
+        writer.writerow(["candidate", "boxes", "review_required"])
+        for r in model.predict(source=args.source, conf=args.conf, imgsz=args.imgsz, stream=True, verbose=False):
+            img = r.orig_img.copy()
+            count = blur_boxes(img, r.boxes.xyxy.tolist())
+            target = review_target(out, total_imgs + 1, r.path, count)
+            target.parent.mkdir(exist_ok=True)
+            if target.exists() or not cv2.imwrite(str(target), img):
+                raise OSError(f"Could not safely write {target}")
+            writer.writerow([str(target.relative_to(out)), count, "yes"])
+            total_imgs += 1
+            total_plates += count
+    print(f"{total_imgs} images for review, {total_plates} boxes blurred -> {out}")
 
 
 if __name__ == "__main__":

@@ -12,11 +12,36 @@ Detect licence plates in vehicle images and apply adaptive blur. At a confidence
 
 ## TL;DR
 - **Data audit first.** Set operations on file names found **1,197 unlabelled images and 288 orphan labels**. Visual inspection showed many of the unlabelled images *did* contain plates, which would have taught the model to ignore plates. All of them were removed.
-- **YOLOv8n fine-tuned** from COCO weights on 22,462 cleaned images (100 epochs, 640 px, T4 GPU). It has 3.0M parameters and runs at **about 5.7 ms per image**, which makes it small enough for edge cameras.
+- **YOLOv8n fine-tuned** from COCO weights on 22,462 cleaned images (100 epochs, 640 px, T4 GPU). The detector has 3.0M parameters. Measure latency on the target device before deployment.
 - **Test set: precision 0.927, recall 0.845, mAP@50 0.901, mAP@50-95 0.623.**
-- **Recall-first threshold.** A missed plate is a privacy leak, while an extra blur is cosmetic. So the system runs at **conf 0.10 instead of the F1-optimal 0.42**, which raises recall to about 0.94.
+- **Recall-first threshold.** A missed plate is a privacy leak, while an extra blur can hide useful details. So the system runs at **conf 0.10 instead of the F1-optimal 0.42**, which raises recall to about 0.94.
 - **Holds up on unseen data.** On the public OpenALPR end-to-end benchmark (330 EU and US photos, none used in training) it finds **327 of 330 labelled plates (99.1%)** at IoU 0.5 and conf 0.10. These are mostly clear, close-up shots, so read this as an easy-case check, not a replacement for the test set.
-- **Adaptive blur.** The kernel scales to about a third of the plate width, so large close-up plates are destroyed, not just smudged.
+- **Adaptive blur.** The kernel scales to about a third of the plate width, with a minimum kernel of 15 pixels. Inspect the output for residual legibility.
+
+## What two fewer misses cost
+
+[Move the threshold on the portfolio](https://yugandhard007.github.io/#vision-demo) · [Recorded results](results/thresholds.json) · [Reproduction script](src/threshold_audit.py)
+
+I ran the saved weights on 108 EU and 222 US images in [OpenALPR benchmarks](https://github.com/openalpr/benchmarks/tree/9790ed20d475be1e940a7e2a3f492a97c2ebed9b/endtoend). The scene previews come from the four original panels in this repository and are separate from the benchmark. No benchmark images or plate text are distributed here.
+
+| Confidence | Labelled hits | Misses | Extra boxes |
+|---|---:|---:|---:|
+| 0.10 | 327 | 3 | 93 |
+| 0.25 | 326 | 4 | 39 |
+| 0.42 | 325 | 5 | 26 |
+
+One labelled plate per image. A hit requires IoU ≥ 0.50. Extra boxes include other vehicles without labels, so a precision estimate would be misleading. Moving from 0.42 to 0.10 recovered two labelled plates at the cost of 67 more boxes to inspect. Median model inference was 26.48 ms on an ARM64 Mac CPU at image size 640, batch one, excluding input and output. Timings vary by machine.
+
+```bash
+python src/threshold_audit.py --root /path/to/benchmarks/endtoend --output local-curve.json
+python -m unittest discover -s tests
+```
+
+For each confidence from 0.05 to 1.00, the JSON records integer percentage, labelled hits and extra boxes. Each example contains detections as x1, y1, x2, y2, confidence and class ID on an 800 × 400 image. Test run used PyTorch 2.7.1 and Ultralytics 8.4.246.
+
+### Review before sharing
+
+Run the CLI into a fresh, private output folder. It writes candidates to `detected/`, and frames without detections to `no-detections/`. The latter contain **unmodified image content**. Do not publish either folder automatically. Check every row in `review.csv` for missed plates and legible text. For video, each frame becomes a separate PNG, so allow enough disk space. Existing manifests cause the command to stop.
 
 ## Pipeline
 ```
