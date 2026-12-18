@@ -1,6 +1,8 @@
 # Licence Plate Detection & Privacy Blurring (YOLOv8)
 
-Automatically find licence plates in vehicle images and make them unreadable, so imagery can be stored, shared or used for AI training without exposing personal data (GDPR / CCPA).
+Detect licence plates in vehicle images and apply adaptive blur. At a confidence threshold of 0.10, recall is about 94%. Review outputs before sharing because the detector can miss plates.
+
+[Read the case study and watch the demo](https://yugandhard007.github.io/projects/license-plate-blurring.html)
 
 ![Demo: detect and blur plates, threshold trade-off](assets/demo.gif)
 
